@@ -1,0 +1,28 @@
+[package]
+name = "regesta"
+version = "0.28.0"
+edition = "2024"
+rust-version = "1.88"
+description = "The progress record for a multi-task, subagent-driven plan"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/cardoskydweller/regesta"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toolcrates-sha256 = { git = "https://github.com/cardoskydweller/toolcrates", tag = "v0.2.0" }
+toolmanifest = { git = "https://github.com/cardoskydweller/toolmanifest", tag = "v0.4.0", default-features = false }
+
+[profile.release]
+strip = true
+
+# What `toolship mirror` publishes to the public repo, one path at a time where a folder mixes public and private.
+# Every other path (docs/board.md, docs/BUILD-*.md, docs/superpowers/, docs/verified.md, test.sh, tests/parity.sh,
+# tests/private/) stays in this private workspace.
+[package.metadata.toolship]
+# Release binaries come from the public repo's release workflow (attested), never from a local build.
+attested = "cardoskydweller/regesta"
+public = [".github", ".gitignore", "CHANGELOG.md", "Cargo.lock", "Cargo.toml", "LICENSE-APACHE", "LICENSE-MIT",
+  "README.md", "install.sh", "src", "tests/closed_pipe.rs", "tests/dispatch_prompt.rs", "tests/findings.rs",
+  "tests/fixtures", "tests/gate.rs", "tests/help.rs", "tests/notice.rs", "tests/replay.rs", "tests/review_prompt.rs",
+  "tests/workspace.rs"]

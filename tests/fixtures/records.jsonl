@@ -1,0 +1,17 @@
+{"ts":"2026-01-01T09:00:00Z","kind":"init","plan":"docs/plans/toy.md"}
+{"ts":"2026-01-01T09:01:00Z","kind":"dispatch","task":"1","model":"sonnet","worktree":"../wt/t1","base":"1111111","note":"first task"}
+{"ts":"2026-01-01T09:02:00Z","kind":"dispatch","tasks":["2","3"],"model":"opus","worktree":"../wt/t2","base":"2222222"}
+{"ts":"2026-01-01T09:03:00Z","kind":"agent","task":"1","role":"implementer","id":"agent-a","model":"sonnet"}
+{"ts":"2026-01-01T09:04:00Z","kind":"agent","task":"1","role":"fixer","id":"agent-b"}
+{"ts":"2026-01-01T09:10:00Z","kind":"done","task":"1","commit":"3333333","status":"concerns","tests":"12 passed"}
+{"ts":"2026-01-01T09:11:00Z","kind":"gate","task":"1","base":"1111111","head":"3333333","result":"pass","commits":2,"trailers":["Claude Sonnet 5.5 <noreply@example.test>"],"checks":[{"name":"test","result":"pass","detail":"12 passed"}]}
+{"ts":"2026-01-01T09:20:00Z","kind":"review","task":"1","verdict":"fix","critical":0,"important":2,"minor":1,"note":"two Important findings"}
+{"ts":"2026-01-01T09:25:00Z","kind":"round","task":"1","round":1,"model":"sonnet","worktree":"../wt/t1-fix","base":"3333333"}
+{"ts":"2026-01-01T09:30:00Z","kind":"fix","task":"1","round":1,"addressed":2,"open":0,"commits":"3333333..4444444"}
+{"ts":"2026-01-01T09:40:00Z","kind":"rule","text":"Use the standard library","why":"fewer dependencies","cost":"more code","task":"1"}
+{"ts":"2026-01-01T09:41:00Z","kind":"defer","text":"Retry on a slow disk","task":"1"}
+{"ts":"2026-01-01T09:42:00Z","kind":"resolve","n":1,"how":"added a retry","text":"Retry on a slow disk"}
+{"ts":"2026-01-01T09:50:00Z","kind":"complete","task":"1","commits":"1111111..4444444"}
+{"ts":"2026-01-01T09:51:00Z","kind":"protocol","file":"docs/protocols/device.md#walk","step":3,"result":"pass","device":"emulator-5554 (debug build)","build":"4444444","note":"the dialog shows 'Hello'; after Back it is gone"}
+{"ts":"2026-01-01T09:52:00Z","kind":"protocol","file":"docs/protocols/device.md#walk","step":4,"result":"blocked","device":"emulator-5554 (debug build)","build":"4444444"}
+{"ts":"2026-01-01T09:53:00Z","kind":"retract","target_ts":"2026-01-01T09:52:00Z","target_kind":"protocol"}
