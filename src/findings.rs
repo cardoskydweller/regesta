@@ -124,7 +124,13 @@ fn label_of(rest: &str) -> Option<usize> {
 pub(crate) fn items(body: &[&str]) -> Vec<Item> {
     // in a section led by finding headings (`#### …`), each heading is one item
     let headed: Vec<usize> = (0..body.len()).filter(|&i| body[i].starts_with("#### ")).collect();
-    let mut starts: Vec<usize> = if headed.is_empty() { (0..body.len()).filter(|&i| marker_len(body[i]).is_some()).collect() } else { headed.clone() };
+    // else, as section_count reads it, each bold lead (`**M1. …**`) is one item and the bullets beneath it are its text
+    let bold: Vec<usize> = (0..body.len()).filter(|&i| body[i].starts_with("**")).collect();
+    let mut starts: Vec<usize> = match (headed.is_empty(), bold.is_empty()) {
+        (false, _) => headed.clone(),
+        (true, false) => bold,
+        (true, true) => (0..body.len()).filter(|&i| marker_len(body[i]).is_some()).collect(),
+    };
     // after the first finding, a plain line at column 0 that follows a blank line and ends with `:` ("Checks run:") ends the findings
     let plain = |l: &str| l.trim_end().ends_with(':') && !l.starts_with([' ', '\t', '|', '>', '#', '*']) && marker_len(l).is_none();
     let stop = starts.first().filter(|_| headed.is_empty()).and_then(|&a| (a + 1..body.len()).find(|&i| body[i - 1].trim().is_empty() && plain(body[i])));
@@ -574,13 +580,9 @@ pub fn cmd_findings(args: &[String]) {
     }
     println!("wrote {file}");
     let args = format!("{task} --findings {file} --round {round}{through}");
-    // `rounds` runs the fixer, the gate and the re-review as one Workflow and refuses `final`, whose fix wave has its own prompts
-    if matches!(task.as_str(), "final" | "final-fix") {
-        println!("next: regesta fix-prompt {args}");
-    } else {
-        println!("next: regesta rounds {args}");
-        println!("or by hand: regesta fix-prompt {args}");
-    }
+    // `rounds` runs the fixer, the gate and the re-review as one Workflow, for a task and for `final` (0.29.0)
+    println!("next: regesta rounds {args}");
+    println!("or by hand: regesta fix-prompt {args}");
 }
 
 #[cfg(test)]
@@ -695,6 +697,17 @@ mod tests {
         assert_eq!(it[0].label, Some(1));
         assert_eq!(it[1].label, None);
         assert_eq!(it[2].text, "3. numbered\n   cont");
+    }
+
+    #[test]
+    fn a_bold_lead_is_one_item_with_the_bullets_beneath_it() {
+        // `--minor 1` took the first bullet under `**M1.**`, and the fix line under it was lost
+        let body = ls("**M1. Over-built.** `a.cpp:51`\n- why it cannot happen\n- drop the clause\n\n**M-2. Leftover file.**\n- fix: round trip\n");
+        let it = items(&body);
+        assert_eq!(it.len(), 2);
+        assert_eq!(it[0].text, "**M1. Over-built.** `a.cpp:51`\n- why it cannot happen\n- drop the clause");
+        assert_eq!(it[0].label, Some(1));
+        assert_eq!(it[1].text, "**M-2. Leftover file.**\n- fix: round trip");
     }
 
     #[test]

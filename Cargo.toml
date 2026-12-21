@@ -1,6 +1,6 @@
 [package]
 name = "regesta"
-version = "0.28.0"
+version = "0.29.0"
 edition = "2024"
 rust-version = "1.88"
 description = "The progress record for a multi-task, subagent-driven plan"

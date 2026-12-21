@@ -1480,6 +1480,154 @@ fn rounds_writes_a_workflow_from_the_tasks_records() {
     w.led(&["rounds", "2"]);
     let js = fs::read_to_string(w.ws.join("task-2-rounds-2.js")).unwrap();
     assert!(js.contains("let round = 2\n") && js.contains("const LAST = 4\n") && js.contains("task-2-rereview-1.md\"\n"), "{js}");
+    // --base and --report are the final wave's
+    let o = regesta(w.root(), w.root(), &["rounds", "2", "--report", findings_of(&w).to_str().unwrap(), "--dir", w.ws.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(2), "{}", err(&o));
+    assert!(err(&o).contains("--report is for the final fix wave"), "{}", err(&o));
+}
+
+fn findings_of(w: &World) -> PathBuf {
+    let f = w.ws.join("task-final-findings-r1.md");
+    fs::write(&f, "#### Important\n- **I1: fix it.**\n").unwrap();
+    f
+}
+
+/// A commit in the world's repo; its full sha.
+fn commit(w: &World, name: &str) -> String {
+    fs::write(w.repo.join(name), "x\n").unwrap();
+    git(&w.repo, w.root(), &["add", name]);
+    git(&w.repo, w.root(), &["commit", "-q", "-m", name]);
+    git(&w.repo, w.root(), &["rev-parse", "HEAD"])
+}
+
+/// Seen 2026-12-03 (a product plan's final wave): `rounds final` refused, and five rounds ran by hand, each with
+/// fix-prompt final, gate final --base --head --repo, rereview-prompt final and fix final.
+#[test]
+fn rounds_final_writes_the_final_waves_workflow_from_the_records() {
+    let w = World::new();
+    findings_of(&w);
+    let o = regesta(w.root(), w.root(), &["rounds", "final", "--dir", w.ws.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1), "no gate yet: {}", err(&o));
+    assert!(err(&o).contains(&format!("no passing gate of the plan's tasks in {}", w.repo.display())), "{}", err(&o));
+    w.led(&["gate", "2"]);
+    let o = w.led(&["rounds", "final", "--max", "2", "--note", "Keep the server's port."]);
+    let file = w.ws.join("task-final-rounds-1.js");
+    assert!(out(&o).contains(&format!("run: Workflow {{\"scriptPath\": \"{}\"}}", file.display())), "{}", out(&o));
+    assert!(!out(&o).contains("leaves out") && !fs::read_to_string(&file).unwrap().contains("leaves out"), "one repository leaves none out");
+    let js = fs::read_to_string(&file).unwrap();
+    assert!(js.starts_with("export const meta = {\n  name: \"regesta-rounds-final\",\n"), "{js}");
+    // round 1 starts where the final review saw the branch: the tasks' last passing gate
+    // the base is the full sha: the script puts it into command lines that its agents run
+    assert!(js.contains("let round = 1\n") && js.contains("const LAST = 2\n") && js.contains(&format!("let base = \"{}\"\n", w.head)), "{js}");
+    assert!(js.contains(&format!("const REPO = \"{}\"\n", w.repo.display())) && js.contains("let head = \"\"\n") && js.contains("let report = \"\"\n"), "{js}");
+    assert!(js.contains(&format!("let findings = \"{}/task-final-findings-r1.md\"\n", w.ws.display())), "{js}");
+    assert!(js.contains("const IMPLEMENTER = \"sonnet\"\n") && js.contains("const REVIEWER = \"opus\"\n"), "{js}");
+    assert!(js.contains(r#"const NOTES = " --note 'Keep the server'\\''s port.'""#), "{js}");
+    // the three verbs the hand rounds ran, and the record of the round
+    assert!(js.contains(r"regesta fix-prompt final --round ${round} --base ${base} --findings ${sh(findings)} --dir ${sh(DIR)}${NOTES}"), "{js}");
+    assert!(js.contains(r"regesta gate final --base ${base} --head <your last sha> --repo ${sh(REPO)} --dir ${sh(DIR)} --max-fails 3"), "{js}");
+    assert!(js.contains(r"regesta rereview-prompt final --fix-base ${base} --head ${head} --round ${round} --findings ${sh(findings)}${extra} --dir ${sh(DIR)}${NOTES}"), "{js}");
+    assert!(js.contains(r"regesta review final --handback ${sh(file)} --round ${round} --commits ${base}..${head} --dir ${sh(DIR)}"), "{js}");
+    // a gate that fails on a file that no finding names is the fixer's to repair
+    assert!(js.contains("also in a file that no finding names"), "{js}");
+    // a fixer that needs a ruling stops the wave, and the rerun's ruling reaches the round's fixer and its re-reviewer
+    assert!(js.contains("return stop('the fixer needs a ruling'") && js.contains("args && typeof args.ruling === 'string'"), "{js}");
+    assert!(js.contains("The controller ruled on the last stop of this round, and the ruling is binding: ${ruling}"), "{js}");
+    assert!(js.contains("--note ${sh('The controller ruled during this round, and the fixer had the ruling: ' + ruling)}"), "{js}");
+    // a recorded round moves the next script to its head, with its re-review as the findings
+    let x = commit(&w, "x.txt");
+    fs::write(w.ws.join("task-final-rereview-1.md"), "- **I1.** NOT ADDRESSED.\n").unwrap();
+    w.led(&["fix", "final", "--round", "1", "--addressed", "0", "--open", "1", "--commits", &format!("{}..{}", &w.head[..7], &x[..8])]);
+    w.led(&["rounds", "final"]);
+    let js = fs::read_to_string(w.ws.join("task-final-rounds-2.js")).unwrap();
+    assert!(js.contains("let round = 2\n") && js.contains(&format!("let base = \"{x}\"\n")) && js.contains("task-final-rereview-1.md\"\n"), "{js}");
+    // a stored re-review whose round has no fix record stops it: the base would be a round behind
+    fs::write(w.ws.join("task-final-rereview-2.md"), "- **I1.** ADDRESSED.\n").unwrap();
+    let o = regesta(w.root(), w.root(), &["rounds", "final", "--dir", w.ws.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    assert!(err(&o).contains("round 3 needs round 2's fix record"), "{}", err(&o));
+    assert!(!w.ws.join("task-final-rounds-3.js").exists());
+}
+
+/// Seen 2026-12-03: round 3 of a final wave was made by the controller, which gated it and passed its own report.
+#[test]
+fn rounds_final_with_a_report_starts_at_the_controllers_re_review_and_keeps_the_report_in_the_ledger() {
+    let w = World::new();
+    findings_of(&w);
+    w.led(&["gate", "2"]);
+    let made = w.root().join("target-report.md");
+    fs::write(&made, "The controller fixed I1.\n").unwrap();
+    let args = ["rounds", "final", "--report", made.to_str().unwrap(), "--dir", w.ws.to_str().unwrap()];
+    // a passing final gate at the round's own base is not the controller's round
+    w.led(&["gate", "final", "--base", &w.base, "--repo", w.repo.to_str().unwrap()]);
+    let x = commit(&w, "x.txt");
+    let o = regesta(w.root(), w.root(), &args);
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    assert!(err(&o).contains("is not past the round's base") && err(&o).contains("gate the controller's round first"), "{}", err(&o));
+    assert!(!w.ws.join("task-final-rounds-1.js").exists());
+    w.led(&["gate", "final", "--base", &w.head, "--repo", w.repo.to_str().unwrap()]);
+    let o = regesta(w.root(), w.root(), &args);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    let kept = w.ws.join("task-final-fix-1-report.md");
+    assert_eq!(fs::read_to_string(&kept).unwrap(), "The controller fixed I1.\n");
+    assert!(out(&o).contains("the script starts at its re-review"), "{}", out(&o));
+    let js = fs::read_to_string(w.ws.join("task-final-rounds-1.js")).unwrap();
+    assert!(js.contains(&format!("let head = \"{x}\"\n")) && js.contains(&format!("let report = \"{}\"\n", kept.display())), "{js}");
+    // a different report for the same round is not written over the kept one
+    fs::write(&made, "Another text.\n").unwrap();
+    let o = regesta(w.root(), w.root(), &args);
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    assert_eq!(fs::read_to_string(&kept).unwrap(), "The controller fixed I1.\n");
+}
+
+/// Review of 0.29.0, I1 and r1 N1: the script passes `--repo` and `--base`, so it fixes and gates one repository,
+/// the last dispatch's. A plan with a task in another repository (a lumen plan's fake server, seen 2026-12-03)
+/// still runs, and the repository that the wave leaves out is named on stdout and in the script's description.
+#[test]
+fn rounds_final_over_two_repositories_runs_in_the_last_dispatchs_and_names_the_other() {
+    let w = World::new();
+    findings_of(&w);
+    let other = root_repo(&w, "other");
+    let ob = git(&other, w.root(), &["rev-parse", "--short", "HEAD"]);
+    w.led(&["dispatch", "3", "--model", "m", "--worktree", other.to_str().unwrap(), "--base", &ob]);
+    commit_file(&w, &other, "task-three.txt");
+    w.led(&["gate", "3"]);
+    // the last dispatch is in the code repository again
+    w.led(&["dispatch", "2", "--model", "m", "--worktree", w.repo.to_str().unwrap(), "--base", &w.base]);
+    w.led(&["gate", "2"]);
+    let o = regesta(w.root(), w.root(), &["rounds", "final", "--dir", w.ws.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(0), "{}{}", out(&o), err(&o));
+    let left = format!("leaves out the plan's other repositories: {:?}", other.to_str().unwrap());
+    assert!(out(&o).contains(&left), "{}", out(&o));
+    let js = fs::read_to_string(w.ws.join("task-final-rounds-1.js")).unwrap();
+    assert!(js.contains(&format!("const REPO = \"{}\"\n", w.repo.display())) && js.contains(&format!("let base = \"{}\"\n", w.head)), "{js}");
+    let desc = format!("It leaves out the plan's other repositories: \\\"{}\\\"", other.display());
+    assert!(js.contains(&desc), "{desc} in {js}");
+}
+
+/// Review of 0.29.0, I2: a base reaches command lines that the script's agents run, so each source of it is
+/// resolved to a commit of the wave's repository, and a text that is not one is refused.
+#[test]
+fn rounds_final_refuses_a_base_that_is_not_a_commit_from_the_flag_and_from_the_record() {
+    let w = World::new();
+    findings_of(&w);
+    w.led(&["gate", "2"]);
+    let script = w.ws.join("task-final-rounds-1.js");
+    for bad in ["HEAD;touch${IFS}/tmp/x", "--output=/tmp/x", "no-such-branch"] {
+        let o = regesta(w.root(), w.root(), &["rounds", "final", "--base", bad, "--dir", w.ws.to_str().unwrap()]);
+        assert_eq!(o.status.code(), Some(1), "{bad}: {}", err(&o));
+        assert!(err(&o).contains("is not a commit of") && err(&o).contains(&format!("{bad:?}")), "{bad}: {}", err(&o));
+        assert!(!script.exists(), "{bad}");
+    }
+    // a good base is written as the full sha
+    w.led(&["rounds", "final", "--base", &w.base[..7]]);
+    assert!(fs::read_to_string(&script).unwrap().contains(&format!("let base = \"{}\"\n", w.base)));
+    // the next round's base is the head of the recorded fix: ledger text is no more trusted than a flag
+    w.led(&["fix", "final", "--round", "1", "--addressed", "0", "--open", "1", "--commits", &format!("{}..{};true", &w.base[..7], &w.head[..7])]);
+    let o = regesta(w.root(), w.root(), &["rounds", "final", "--dir", w.ws.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    assert!(err(&o).contains(&format!("final fix round 1's head \"{};true\" is not a commit", &w.head[..7])), "{}", err(&o));
+    assert!(!w.ws.join("task-final-rounds-2.js").exists());
 }
 
 #[test]
