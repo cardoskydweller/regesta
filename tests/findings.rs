@@ -153,16 +153,16 @@ fn the_next_line_names_rounds_first_and_fix_prompt_by_hand_second() {
     assert_eq!(lines.len(), at + 2, "{out}");
 }
 
-/// `rounds` refuses `final`: its fix wave has its own prompts, so its line stays `fix-prompt` alone.
+/// `rounds final` (0.29.0) runs the final fix wave too, so its line comes first, as for a task.
 #[test]
-fn the_final_fix_wave_keeps_fix_prompt_as_its_next_line() {
+fn the_final_fix_wave_names_rounds_final_first() {
     let w = World::new();
     let o = w.findings("final", "review-numbered.md", &[]);
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
     let out = text(&o);
     let file = w.ws.join("task-final-findings-r1.md");
-    assert!(out.contains(&format!("next: regesta fix-prompt final --findings {} --round 1", file.display())), "{out}");
-    assert!(!out.contains("rounds") && !out.contains("or by hand"), "{out}");
+    assert!(out.contains(&format!("next: regesta rounds final --findings {} --round 1", file.display())), "{out}");
+    assert!(out.contains(&format!("or by hand: regesta fix-prompt final --findings {} --round 1", file.display())), "{out}");
 }
 
 #[test]
