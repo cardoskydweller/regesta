@@ -22,8 +22,16 @@ its number, then `held`, `not held` or `partly`, with file:line.
 
 ### Open deferrals
 
-One line per open deferral in the constraints file: its number, then `fix before merge` or
-`may stay`, and why in one sentence.
+One line for each open deferral that you judged, in exactly this form, because `regesta deferred --verdicts` reads it:
+
+`D<n>: closed|gone|may stay|open — <why in one sentence> (<file:line>)`
+
+- `closed`: the code now does what the deferral asked.
+- `gone`: the code that the deferral names no longer exists.
+- `may stay`: it is still open, and it may stay open; it goes to the board.
+- `open`: it must be fixed before the merge.
+
+Write no line for a deferral that you did not judge.
 ";
 
 /// Added to every reviewer prompt: a heading ends a findings section, a plain label does not (2026-11-11).

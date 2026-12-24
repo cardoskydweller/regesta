@@ -44,7 +44,7 @@ fn js(v: &str) -> String {
 }
 
 /// A shell word in single quotes.
-fn sh(v: &str) -> String {
+pub(crate) fn sh(v: &str) -> String {
     format!("'{}'", v.replace('\'', r"'\''"))
 }
 

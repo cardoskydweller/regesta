@@ -2,6 +2,14 @@
 
 What changed in each version, and why.
 
+## 0.30.0 — 2026-12-24
+
+- New verb `close [--against <ref>] [--apply]`. At the end of a plan, the commits of some tasks can be on the main branch by cherry-pick, so no sha of the task is an ancestor of the branch. Those tasks stayed `in-review` or `dispatched`, and the controller typed each `complete` and `fix` line by hand. `close` finds the commits of each task that is not `complete` on the target: reachable, patch-equal (`git cherry`), or the same subject (named in the output). It prints the lines, and `--apply` records them.
+- The range of a `complete` line is the dispatch base to the head that `complete` takes: the last passing gate, else the last fix round, else the done commit. A re-review round with no fix record gets a `fix` line with the range of its frozen re-review prompt and the counts of its own `## Re-review <round>` section.
+- A task with a commit that is not on the target stays open, and the output names the commit. A task with no commit in the record and with a review closes with `--no-commit`. `close` exits with 1 when a task stays open.
+- New flags `deferred --verdicts <review>... [--board | --apply]`. A review file gives one line for each open deferral: `D<n>: closed|gone|may stay|open — <why> (<file:line>)`. `closed` and `gone` print `resolve` lines. `may stay` prints a `resolve` line that says it moved to the board, and `--board` prints the item for `board add --stdin`. `--apply` records the resolves. Two reviews that disagree on one deferral settle nothing for it, and the tool exits with 1.
+- `review-prompt final` asks for these lines in its "Open deferrals" section. Before, it asked for `fix before merge` or `may stay` in prose. `fix before merge` is still read as `open`.
+
 ## 0.29.0 — 2026-12-20
 
 - `rounds final` writes a Workflow script for the final fix wave. The script runs the same loop as `rounds <task>`: a fixer, the gate, a re-review, and then the next fix. It stops at a clean re-review or at the cap. Before, `rounds` refused `final`, and the controller ran each round of the final wave by hand.
