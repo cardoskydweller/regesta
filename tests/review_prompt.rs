@@ -1103,7 +1103,7 @@ fn review_prompt_final_uses_the_whole_branch_template_with_the_spec_and_two_repo
     assert!(p.contains("Senior Code Reviewer") && !p.contains("task-scoped gate"), "{p}");
     assert!(p.contains("The spec (the plan's **Spec:** line): `docs/spec.md` (§2 only)"), "{p}");
     assert!(p.contains("task-final-constraints.md") && p.contains(&format!("git diff {}..{}", &w.base[..7], &w.head[..7])), "{p}");
-    assert!(p.contains("### Rulings as the code holds them") && p.contains("`fix before merge` or\n`may stay`"), "{p}");
+    assert!(p.contains("### Rulings as the code holds them") && p.contains("`D<n>: closed|gone|may stay|open — <why in one sentence> (<file:line>)`"), "{p}");
     assert!(p.contains("/tmp/review-[SHA] [SHA]"), "the template's own example stays: {p}");
     assert!(out(&o).contains("dispatch \"Final review (whole branch)\""), "{}", out(&o));
 }

@@ -1,6 +1,6 @@
 [package]
 name = "regesta"
-version = "0.29.0"
+version = "0.30.0"
 edition = "2024"
 rust-version = "1.88"
 description = "The progress record for a multi-task, subagent-driven plan"
@@ -23,6 +23,6 @@ strip = true
 # Release binaries come from the public repo's release workflow (attested), never from a local build.
 attested = "cardoskydweller/regesta"
 public = [".github", ".gitignore", "CHANGELOG.md", "Cargo.lock", "Cargo.toml", "LICENSE-APACHE", "LICENSE-MIT",
-  "README.md", "install.sh", "src", "tests/closed_pipe.rs", "tests/dispatch_prompt.rs", "tests/findings.rs",
+  "README.md", "install.sh", "src", "tests/close.rs", "tests/closed_pipe.rs", "tests/dispatch_prompt.rs", "tests/findings.rs",
   "tests/fixtures", "tests/gate.rs", "tests/help.rs", "tests/notice.rs", "tests/replay.rs", "tests/review_prompt.rs",
-  "tests/workspace.rs"]
+  "tests/verdicts.rs", "tests/workspace.rs"]

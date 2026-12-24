@@ -2,6 +2,7 @@
 //! See README.md for the verbs and the workspace files.
 
 mod agent_text;
+mod close;
 mod events;
 mod freeze;
 mod gate;
@@ -14,6 +15,7 @@ mod replay;
 mod review;
 mod rounds;
 mod security;
+mod verdicts;
 
 use serde_json::{Value, json};
 use std::io::Read;
@@ -35,7 +37,7 @@ fn die(msg: &str, code: i32) -> ! {
 }
 
 const COMMANDS: &str =
-    "init dispatch agent done review fix rule defer resolve complete retract status rulings deferred protocol gate dispatch-prompt findings fix-prompt review-prompt rereview-prompt security-prompt rounds replay version";
+    "init dispatch agent done review fix rule defer resolve complete close retract status rulings deferred protocol gate dispatch-prompt findings fix-prompt review-prompt rereview-prompt security-prompt rounds replay version";
 
 // ---- flags ----
 
@@ -909,13 +911,32 @@ fn cmd_rulings(args: &[String]) {
 }
 
 fn cmd_deferred(args: &[String]) {
-    const U: &str = "usage: regesta deferred [--open] [--markdown]\n   or: regesta deferred --plans <plan-file|glob> [--plans ...] [--open]";
+    const U: &str = "usage: regesta deferred [--open] [--markdown]\n   or: regesta deferred --plans <plan-file|glob> [--plans ...] [--open]\n   or: regesta deferred --verdicts <review.md> [--verdicts ...] [--board | --apply]   (the `D<n>: closed|gone|may stay|open — <why> (<file:line>)` lines of final reviews)";
     let spec = Spec {
         verb: "deferred",
-        flags: &[("--open", Switch, ""), ("--markdown", Switch, ""), ("--plans", Val, "<plan-file|glob>")],
+        flags: &[
+            ("--open", Switch, ""),
+            ("--markdown", Switch, ""),
+            ("--plans", Val, "<plan-file|glob>"),
+            ("--verdicts", Val, "<review.md>"),
+            ("--board", Switch, ""),
+            ("--apply", Switch, ""),
+        ],
     };
     let p = parse(&spec, args);
     let open = p.on("--open");
+    let reviews: Vec<String> = p.vals.iter().filter(|(f, _)| f == "--verdicts").map(|(_, v)| v.clone()).collect();
+    if reviews.is_empty() && (p.on("--board") || p.on("--apply")) {
+        die(&format!("--board and --apply go with --verdicts\n{U}"), 2)
+    }
+    if !reviews.is_empty() {
+        if p.get("--plans").is_some() {
+            die(&format!("pass --plans or --verdicts, not both\n{U}"), 2)
+        }
+        // An unquoted glob arrives already expanded by the shell: `--verdicts a.md b.md c.md`.
+        let files: Vec<String> = reviews.iter().chain(p.pos.iter()).cloned().collect();
+        return verdicts::run(&p, &files);
+    }
     let patterns: Vec<String> = p.vals.iter().filter(|(f, _)| f == "--plans").map(|(_, v)| v.clone()).collect();
     if patterns.is_empty() {
         at_most(&p, 0, U);
@@ -1714,6 +1735,7 @@ fn main() {
         "defer" => cmd_defer(rest),
         "resolve" => cmd_resolve(rest),
         "complete" => cmd_complete(rest),
+        "close" => close::cmd_close(rest),
         "retract" => cmd_retract(rest),
         "status" => cmd_status(rest),
         "rulings" => cmd_rulings(rest),
